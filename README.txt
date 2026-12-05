@@ -1,3 +1,4 @@
+MacroTrack v1.4 update: back up your data, upload these four files to the existing GitHub repository, commit, then reopen after deployment. Adds serving-size filtering and alternative text/JSON import using iPhone Live Text or externally extracted food data. Always verify per-serving values. No live iPhone testing performed.
 MACROTRACK 1.3 — installation and maintenance
 
 1. Unzip the archive on a computer. Keep all the files together.
