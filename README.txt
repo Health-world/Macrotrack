@@ -1,0 +1,21 @@
+MACROTRACK 1.0 — installation and maintenance
+
+1. Unzip the archive on a computer. Keep all the files together.
+2. Visit https://app.netlify.com/drop and upload the extracted folder (index.html must be at its root). Save/claim the project in your account if prompted so you can update the same URL later.
+3. Open the resulting HTTPS URL in Safari on iPhone. Use the Share or More menu > Add to Home Screen, enable Open as Web App if offered, then tap Add.
+4. Open MacroTrack from the home screen. Go to Goals and enter your actual targets. Starting targets are examples (2500 kcal, 200g protein, 250g carbs, 78g fat, 30g fiber), not personalized nutrition advice.
+5. Scan a label or manually add a food. Review all scanned fields and confirm the serving size and nutrition facts. Product label recognition is a best guess. The scanner requires internet access to initially load its OCR dependencies; manual logging is designed to work offline after installation and successful caching.
+6. Back up regularly: Goals > Export full backup (JSON). Save the backup somewhere safe. CSV is for food diary analysis, not full restoration.
+
+PRIVACY AND UPDATES
+Data is stored locally in the browser/web app, not in a cloud account. Photos are processed by the browser OCR engine, which loads scripts/model files from external CDNs; there is no custom server or photo upload endpoint. Local storage can be cleared or lost. Keep backups, especially before deploying an update or moving devices. Do not change the hosting URL when updating. Safari and the installed app may have separate storage: do your logging from the installed icon.
+
+UPGRADING
+core.js: data schema, calculations, OCR text parsing, saved-food recommendations.
+app.js: interface, actions, storage and health logs.
+style.css: design.
+manifest.webmanifest and sw.js: install/offline configuration. Increment the service worker cache version on releases; preserve schema compatibility or add a migration in core.js before changing the data model.
+Current schema includes version, goals, foods, entries (food snapshots), workouts, supplements and weights. Food edits do not retroactively change logged entries.
+
+LIMITATIONS
+First release, not an App Store app. No Apple Health integration, automatic workout calorie calculation, cloud sync, barcode lookup, supplement reminders, or food photo recognition beyond label OCR. Exercise calories are manually entered and not credited to food targets. OCR accuracy varies by label/photo; verify results. The core math and sample label parser were tested with Node; UI flows were tested in an inline browser document with simulated storage. Actual iPhone camera, CDN OCR downloads and installed/offline operation remain to be tested after hosting.
