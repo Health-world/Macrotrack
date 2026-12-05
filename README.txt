@@ -1,9 +1,9 @@
-MACROTRACK 1.0 — installation and maintenance
+MACROTRACK 1.1 — installation and maintenance
 
 1. Unzip the archive on a computer. Keep all the files together.
 2. Visit https://app.netlify.com/drop and upload the extracted folder (index.html must be at its root). Save/claim the project in your account if prompted so you can update the same URL later.
 3. Open the resulting HTTPS URL in Safari on iPhone. Use the Share or More menu > Add to Home Screen, enable Open as Web App if offered, then tap Add.
-4. Open MacroTrack from the home screen. Go to Goals and enter your actual targets. Starting targets are examples (2500 kcal, 200g protein, 250g carbs, 78g fat, 30g fiber), not personalized nutrition advice.
+4. Open MacroTrack from the home screen. Go to Goals and enter your actual targets. Choose Grams (manual) or Percent of calories; percentage goals must total 100%, and grams are calculated using 4/4/9. Fiber remains separate. Starting targets are examples (2500 kcal, 200g protein, 250g carbs, 78g fat, 30g fiber), not personalized nutrition advice.
 5. Scan a label or manually add a food. Review all scanned fields and confirm the serving size and nutrition facts. Product label recognition is a best guess. The scanner requires internet access to initially load its OCR dependencies; manual logging is designed to work offline after installation and successful caching.
 6. Back up regularly: Goals > Export full backup (JSON). Save the backup somewhere safe. CSV is for food diary analysis, not full restoration.
 
@@ -19,3 +19,5 @@ Current schema includes version, goals, foods, entries (food snapshots), workout
 
 LIMITATIONS
 First release, not an App Store app. No Apple Health integration, automatic workout calorie calculation, cloud sync, barcode lookup, supplement reminders, or food photo recognition beyond label OCR. Exercise calories are manually entered and not credited to food targets. OCR accuracy varies by label/photo; verify results. The core math and sample label parser were tested with Node; UI flows were tested in an inline browser document with simulated storage. Actual iPhone camera, CDN OCR downloads and installed/offline operation remain to be tested after hosting.
+
+V1.1 UPDATE: Export a backup from the installed app first. On GitHub, upload the updated files to the existing repository root and commit to the same branch. Keep the same website URL and storage key. Reopen the app online after deployment. Existing goals stay in grams mode until you choose percentages and save.
