@@ -1,4 +1,4 @@
-MACROTRACK 1.2 — installation and maintenance
+MACROTRACK 1.3 — installation and maintenance
 
 1. Unzip the archive on a computer. Keep all the files together.
 2. Visit https://app.netlify.com/drop and upload the extracted folder (index.html must be at its root). Save/claim the project in your account if prompted so you can update the same URL later.
@@ -23,3 +23,5 @@ First release, not an App Store app. No Apple Health integration, automatic work
 V1.1 UPDATE: Export a backup from the installed app first. On GitHub, upload the updated files to the existing repository root and commit to the same branch. Keep the same website URL and storage key. Reopen the app online after deployment. Existing goals stay in grams mode until you choose percentages and save.
 
 V1.2: Upload app.js, core.js, sw.js and README.txt to the existing GitHub repository. Export backup first. Barcode lookup sends only UPC/EAN to Open Food Facts (https://world.openfoodfacts.org/, database ODbL); lookup and barcode photo decoding require internet for external dependencies. Your saved correction takes precedence. Check the printed label before saving. Nutrition photos auto-detect their role; OCR can still misread, especially dual-column labels. Missing values require review; blank fiber saves as zero. Historical diary snapshots are unchanged. No live iPhone or external API test was performed.
+
+V1.3: Upload the same four files. Multi-pass OCR, optional left/right panel focus, conservative product guesses, common OCR substitution handling and calorie/weight discrepancy warnings. Confirm against the package; missing label fields are not filled from online data.

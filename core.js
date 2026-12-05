@@ -14,14 +14,40 @@ for(const key of ['workouts','supplements','weights'])for(const x of s[key])if(!
 for(const e of s.entries){if(!validDate(e.date)||!['Breakfast','Lunch','Dinner','Snack','Other'].includes(e.meal)||!e.food||typeof e.food.name!=='string'||!Number.isFinite(e.servings)||e.servings<=0||!nutrients.every(k=>Number.isFinite(e.food[k])&&e.food[k]>=0))throw Error('Invalid diary record.');}return s;}
 function totals(entries,date){const t=Object.fromEntries(nutrients.map(k=>[k,0]));for(const e of entries.filter(e=>e.date===date))for(const k of nutrients)t[k]+=num(e.food[k])*num(e.servings);return t;}
 function parseLabel(text){
- const lines=String(text).replace(/\r/g,'').replace(/\u00a0/g,' ').split('\n').map(x=>x.trim());
- const out={}; const specs={calories:/^\W*calor[iIl1]es\b/i,protein:/^\W*prote[iIl1]n\b/i,carbs:/^\W*(?:total\s+)?carbohydrat(?:e|es)\b/i,fat:/^\W*total\s+fat\b/i,fiber:/^\W*(?:dietary\s+)?fib(?:er|re)\b/i};
- for(const [k,re] of Object.entries(specs))for(let i=0;i<lines.length;i++){const line=lines[i];if(!re.test(line))continue;let tail=line.replace(re,'').trim();if(!tail||/^[:|]+$/.test(tail))tail=lines[i+1]||'';const m=tail.match(k==='calories'?/^[:|\s]*([0-9][0-9,]*(?:\.\d+)?)(?![\d.]|\s*%)/:/^[:|\s]*(\d+(?:\.\d+)?)\s*[gG9]\b/);if(m){const n=Number(m[1].replace(/,/g,''));if(Number.isFinite(n)&&n>=0){out[k]=n;break;}}}
- for(let i=0;i<lines.length;i++){const m=lines[i].match(/^\W*serving\s+size\s*[:|]?\s*(.*)/i);if(m){const v=m[1].trim()||lines[i+1]||'';if(v&&!/calories|amount per|daily value/i.test(v)){out.serving=v;const g=v.match(/\b(\d+(?:\.\d+)?)\s*g\b/i);if(g)out.grams=Number(g[1]);}break;}}
+ const lines=String(text).replace(/\r/g,'').replace(/\u00a0/g,' ').split('\n').map(x=>x.trim()).filter(Boolean);
+ const out={}, specs={calories:/\bcalor[iIl1]es\b/i,protein:/\bprote[iIl1]n\b/i,carbs:/\b(?:total\s+)?carbohydrat(?:e|es)\b/i,fat:/\btotal\s+fat\b/i,fiber:/\b(?:dietary\s+)?fib(?:er|re)\b/i};
+ for(const [k,re] of Object.entries(specs))for(let i=0;i<lines.length;i++){
+  const line=lines[i];if(!re.test(line)||/\b(?:from fat|daily diet|general nutrition|per day)\b/i.test(line))continue;
+  let tail=line.slice(line.search(re)).replace(re,'').trim();if(!tail||/^[:|\]–—-]+$/.test(tail))tail=lines[i+1]||'';
+  const prefix=/^[\s:|\[\]–—-]*/;tail=tail.replace(prefix,'');
+  if(k==='calories'){const m=tail.match(/^([0-9OIl][0-9OIl,]*(?:\.[0-9OIl]+)?)(?=\s|\]|\||$)/);if(m&&!/^\s*%/.test(tail.slice(m[0].length))){out[k]=Number(m[1].replace(/,/g,'').replace(/O/g,'0').replace(/[Il]/g,'1'));break;}}
+  else {const m=tail.match(/^([0-9OoIl]+(?:\.[0-9OoIl]+)?)\s*[gG](?=\s|[|\]%]|$)/);if(m){out[k]=Number(m[1].replace(/[Oo]/g,'0').replace(/[Il]/g,'1'));break;}
+   // A trailing 0 or 9 may be a misread gram unit. Only accept when a daily-value token follows; review is mandatory.
+   const a=tail.match(/^(\d+(?:\.\d+)?)[09]\s+\d+\s*%/);if(a){out[k]=Number(a[1]);break;}}
+ }
+ for(let i=0;i<lines.length;i++){
+  const m=lines[i].match(/\bserving\s+size\b\s*[:|]?\s*(.*)/i);if(!m)continue;
+  const v=(m[1].trim()||lines[i+1]||'').replace(/^[|{\s]+|[|\s]+$/g,'');if(!v||/calories|amount per|daily value|ingredients|sodium/i.test(v))continue;
+  const g=v.match(/\b(\d+(?:\.\d+)?)\s*g\b/i);const suspect=!g&&v.match(/\((\d{1,3})0\)/);
+  out.serving=suspect?v.replace(suspect[0],`(${suspect[1]} g)`):v;if(g||suspect)out.grams=Number((g||suspect)[1]);break;
+ }
+ const brand=String(text).match(/produced\s+for\s*[:|–-]*\s*([A-Za-z][A-Za-z &.'-]{2,40})(?:\n|$)/i);if(brand&&!/ingredients|nutrition|total|sodium/i.test(brand[1]))out.brand=brand[1].trim();
  return out;
 }
+function labelWarnings(p){const w=[];if(['calories','protein','carbs','fat'].every(k=>Number.isFinite(p[k]))){const e=p.protein*4+p.carbs*4+p.fat*9;if(Math.abs(e-p.calories)>Math.max(15,p.calories*.15))w.push(`Printed calories (${p.calories}) and approximate macro calories (${Math.round(e)}) differ. Check the label; fiber, sugar alcohols and rounding can affect this.`);}if(p.grams>0&&['protein','carbs','fat'].every(k=>Number.isFinite(p[k]))&&p.protein+p.carbs+p.fat>p.grams+2)w.push('Macro weight exceeds serving weight. Check the serving size and grams.');return w;}
+function labelScore(p){return ['calories','protein','carbs','fat','fiber','serving','grams'].filter(k=>k in p).length-2*labelWarnings(p).length;}
+function mergeLabels(candidates){const ranked=candidates.slice().sort((a,b)=>labelScore(b)-labelScore(a)),out={...ranked[0]},conflicts=[];for(const k of ['calories','protein','carbs','fat','fiber','serving','grams','brand']){const vals=[...new Set(ranked.map(p=>p[k]).filter(v=>v!==undefined&&v!==''))];if(vals.length>1&&k!=='serving'&&k!=='brand')conflicts.push(k);if(!(k in out)&&vals.length===1)out[k]=vals[0];}if(conflicts.includes('calories')&&['protein','carbs','fat'].every(k=>Number.isFinite(out[k])&&!conflicts.includes(k))){const vals=[...new Set(ranked.map(p=>p.calories).filter(Number.isFinite))];const estimate=out.protein*4+out.carbs*4+out.fat*9;const plausible=vals.filter(v=>Math.abs(v-estimate)<=Math.max(15,v*.15));if(plausible.length===1)out.calories=plausible[0];else delete out.calories;}return {out,conflicts};}
 function photoType(text){const fields=parseLabel(text),count=['calories','protein','carbs','fat','fiber'].filter(k=>k in fields).length;return /nutrition\s*facts|%\s*daily\s*value|amount\s+per\s+serving/i.test(text)||count>=2?'nutrition':count===1||/serving\s+size|total\s+fat|daily\s+value/i.test(text)?'uncertain':'product';}
-function productGuess(text){const lines=String(text).split(/\r?\n/).map(x=>x.trim().replace(/^[^a-z0-9]+|[^a-z0-9)]+$/gi,'')).filter(x=>x.length>=3&&/[a-z]{3}/i.test(x)&&!/(nutrition|daily value|ingredients|serving|calories|protein\s*\d|total fat|distributed by|manufactured by|net\s*(wt|weight)|www\.|\d+\s*(oz|lb|g)\b|keep refrigerated|best before)/i.test(x));const explicit=String(text).match(/^\s*brand\s*:\s*(.+)$/im);const usable=lines.filter(x=>!/^brand\s*:/i.test(x));const first=usable[0]||'';const likelyBrand=usable.length>=2&&first.length<=30&&first===first.toUpperCase()&&/[A-Z]/.test(first)&&usable[1]!==usable[1].toUpperCase();const brand=explicit?.[1]?.trim()||(likelyBrand?first:'');return {name:(likelyBrand?usable.slice(1,3):usable.slice(0,2)).join(' ').slice(0,120),brand};}
+function productGuess(text){
+ const t=String(text),lines=t.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+ const explicit=t.match(/^\s*brand\s*:\s*(.+)$/im);const camel=t.match(/\b(?:[A-Z])?([A-Z][a-z]{2,}[A-Z][a-z]{2,})\b/);let brand=explicit?.[1]?.trim()||(camel?camel[1].replace(/([a-z])([A-Z])/g,'$1 $2'):'');
+ // Prefer recognizable multiword food phrases over isolated OCR fragments. This is a conservative heuristic, not a product database.
+ const clean=t.replace(/\bHOT\s*DOGS?\b/gi,'HOT DOGS');const food=clean.match(/\b(?:HOT DOGS|CHICKEN BREAST|GROUND BEEF|GREEK YOGURT|PROTEIN POWDER|WHEY PROTEIN|CHEDDAR CHEESE|TURKEY BREAST|PORK CHOPS|STRIP STEAK|RIBEYE STEAK|PEANUT BUTTER|COTTAGE CHEESE|OATMEAL|SAUSAGES?|BACON|SALMON|TUNA|YOGURT|CRACKERS|TORTILLAS|BREAD|PASTA|RICE)\b/i);
+ if(food){const modifiers=clean.match(/\b(?:CLASSIC|ORIGINAL|SMOKED|LEAN|ANGUS|ORGANIC|VANILLA|CHOCOLATE|STRAWBERRY)\s+(?:BEEF|PORK|CHICKEN|TURKEY|WHEY|PROTEIN)\b/i);let name=food[0];if(modifiers&&!name.toLowerCase().includes(modifiers[0].toLowerCase())&&clean.indexOf(modifiers[0])<clean.indexOf(food[0]))name=modifiers[0]+' '+name;return {name:name.toLowerCase().replace(/\b\w/g,c=>c.toUpperCase()),brand};}
+ const good=lines.filter(x=>/^[A-Za-z]+(?:[ &'’-]+[A-Za-z]+){1,5}$/.test(x)&&x.split(/\s+/).every(w=>w.length>=3||/^(of|in|to|a|and)$/i.test(w))&&!/nutrition|daily value|ingredients|serving|calories|net weight|keep frozen|best before|ready to eat|fully cooked|brand/i.test(x));
+ // Without a recognizable food phrase, avoid filling a random fragment from a noisy scan.
+ return {name:good.length===1&&lines.length<=8?good[0]:'',brand};
+}
 function barcodeKey(value){const s=String(value??'').trim();return /^(?:\d{8}|\d{12}|\d{13}|\d{14})$/.test(s)?s.padStart(14,'0'):'';}
 function productFromLookup(p,barcode){const n=p.nutriments||{},out={name:p.product_name||p.product_name_en||'',brand:p.brands||'',barcode,source:'database'};const q=Number(p.serving_quantity), unit=String(p.serving_quantity_unit||'').toLowerCase();const desc=String(p.serving_size||'').trim(),g=desc.match(/\b(\d+(?:\.\d+)?)\s*g\b/i);const ml=desc.match(/\b(\d+(?:\.\d+)?)\s*ml\b/i);const mass=g?Number(g[1]):unit==='g'&&q>0?q:0;const amount=mass||(ml?Number(ml[1]):unit==='ml'&&q>0?q:0);const servingBase=!!desc||amount>0;const perServing=p.nutrition_data_per==='serving';const fields={calories:'energy-kcal',protein:'proteins',carbs:'carbohydrates',fat:'fat',fiber:'fiber'};const read=v=>v!==null&&v!==undefined&&String(v).trim()!==''&&Number.isFinite(Number(v))&&Number(v)>=0?Number(v):undefined;
  const useServing=servingBase;out.serving=useServing?(desc||(mass?`${mass} g`:`${amount} ml`)):'100 g / 100 mL (check label)';if(mass)out.grams=mass;
@@ -32,5 +58,5 @@ const macroKeys=['protein','carbs','fat'];
 const factors={protein:4,carbs:4,fat:9};
 function percentGoals(calories,split,fiber){if(!Number.isFinite(calories)||calories<=0||!Number.isFinite(fiber)||fiber<=0||!macroKeys.every(k=>Number.isFinite(split[k])&&split[k]>0&&split[k]<100)||Math.abs(macroKeys.reduce((a,k)=>a+split[k],0)-100)>1e-7)throw Error('Enter positive targets and percentages totaling 100%.');return {calories,fiber,...Object.fromEntries(macroKeys.map(k=>[k,calories*split[k]/100/factors[k]])),mode:'percent',split:{...split}};}
 function goalSplit(g){if(g.mode==='percent'&&g.split){try{percentGoals(g.calories,g.split,g.fiber);return g.split;}catch{}}const total=macroKeys.reduce((a,k)=>a+g[k]*factors[k],0);const protein=round(g.protein*4/total*100),carbs=round(g.carbs*4/total*100);return {protein,carbs,fat:round(100-protein-carbs)};}
-const api={photoType,productGuess,barcodeKey,productFromLookup,macroKeys,factors,percentGoals,goalSplit,nutrients,uid,dateKey,num,round,fresh,normalize,totals,parseLabel,suggestions};if(typeof module!=='undefined')module.exports=api;else root.MacroCore=api;
+const api={labelWarnings,labelScore,mergeLabels,photoType,productGuess,barcodeKey,productFromLookup,macroKeys,factors,percentGoals,goalSplit,nutrients,uid,dateKey,num,round,fresh,normalize,totals,parseLabel,suggestions};if(typeof module!=='undefined')module.exports=api;else root.MacroCore=api;
 })(globalThis);
