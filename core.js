@@ -45,12 +45,22 @@ function photoType(text){const fields=parseLabel(text),count=['calories','protei
 function productGuess(text){
  const t=String(text),lines=t.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
  const explicit=t.match(/^\s*brand\s*:\s*(.+)$/im);const camel=t.match(/\b(?:[A-Z])?([A-Z][a-z]{2,}[A-Z][a-z]{2,})\b/);let brand=explicit?.[1]?.trim()||(camel?camel[1].replace(/([a-z])([A-Z])/g,'$1 $2'):'');
- // Prefer recognizable multiword food phrases over isolated OCR fragments. This is a conservative heuristic, not a product database.
- const clean=t.replace(/\bHOT\s*DOGS?\b/gi,'HOT DOGS');const food=clean.match(/\b(?:HOT DOGS|CHICKEN BREAST|GROUND BEEF|GREEK YOGURT|PROTEIN POWDER|WHEY PROTEIN|CHEDDAR CHEESE|TURKEY BREAST|PORK CHOPS|STRIP STEAK|RIBEYE STEAK|PEANUT BUTTER|COTTAGE CHEESE|OATMEAL|SAUSAGES?|BACON|SALMON|TUNA|YOGURT|CRACKERS|TORTILLAS|BREAD|PASTA|RICE)\b/i);
- if(food){const modifiers=clean.match(/\b(?:CLASSIC|ORIGINAL|SMOKED|LEAN|ANGUS|ORGANIC|VANILLA|CHOCOLATE|STRAWBERRY)\s+(?:BEEF|PORK|CHICKEN|TURKEY|WHEY|PROTEIN)\b/i);let name=food[0];if(modifiers&&!name.toLowerCase().includes(modifiers[0].toLowerCase())&&clean.indexOf(modifiers[0])<clean.indexOf(food[0]))name=modifiers[0]+' '+name;return {name:name.toLowerCase().replace(/\b\w/g,c=>c.toUpperCase()),brand};}
+ // Prefer readable food phrases and adjacent variety descriptors; do not invent a brand.
+ const clean=t.replace(/\bHOT\s*DOGS?\b/gi,'HOT DOGS').replace(/\bOR[1I]GINAL\b/gi,'ORIGINAL');
+ const foodRe=/\b(?:BEEF JERKY|TURKEY JERKY|PORK JERKY|CHICKEN JERKY|MEAT STICKS?|HOT DOGS|CHICKEN BREAST|GROUND BEEF|GREEK YOGURT|PROTEIN POWDER|WHEY PROTEIN|CHEDDAR CHEESE|TURKEY BREAST|PORK CHOPS|STRIP STEAK|RIBEYE STEAK|PEANUT BUTTER|COTTAGE CHEESE|PROTEIN BARS?|GRANOLA BARS?|POTATO CHIPS|TORTILLA CHIPS|TRAIL MIX|BEEF STICKS?|BEEF PATTIES|OATMEAL|SAUSAGES?|BACON|SALMON|TUNA|YOGURT|CRACKERS|TORTILLAS|BREAD|PASTA|RICE|JERKY|CEREAL|GRANOLA|PRETZELS|COOKIES|POPCORN)\b/gi;
+ const variety='CLASSIC|ORIGINAL|TERIYAKI|PEPPERED|SMOKED|LEAN|ANGUS|ORGANIC|VANILLA|CHOCOLATE|STRAWBERRY|SPICY|MILD|UNSWEETENED|SALTED|UNSALTED';
+ const choices=[];
+ for(const m of clean.matchAll(foodRe)){
+  const before=clean.slice(Math.max(0,m.index-70),m.index),after=clean.slice(m.index+m[0].length,m.index+m[0].length+60);
+  const pre=before.match(new RegExp('\\b('+variety+')(?:\\s+(BEEF|PORK|CHICKEN|TURKEY|WHEY|PROTEIN))?\\s*$','i'));
+  const post=after.match(new RegExp('^[ \\t]*(?:\\r?\\n[ \\t]*){0,2}('+variety+')\\b','i'));
+  let name=m[0];if(pre){const extra=pre[2]&&!name.toLowerCase().startsWith(pre[2].toLowerCase())?' '+pre[2]:'';name=pre[1]+extra+' '+name;}else if(post)name=post[1]+' '+name;
+  const context=before.slice(-45);const score=40+(m[0].includes(' ')?10:0)+(pre||post?10:0)-(/ingredients\s*:/i.test(context)?25:0);
+  choices.push({name:name.toLowerCase().replace(/\b\w/g,c=>c.toUpperCase()),score});
+ }
+ if(choices.length){choices.sort((a,b)=>b.score-a.score);return {...choices[0],brand};}
  const good=lines.filter(x=>/^[A-Za-z]+(?:[ &'’-]+[A-Za-z]+){1,5}$/.test(x)&&x.split(/\s+/).every(w=>w.length>=3||/^(of|in|to|a|and)$/i.test(w))&&!/nutrition|daily value|ingredients|serving|calories|net weight|keep frozen|best before|ready to eat|fully cooked|brand/i.test(x));
- // Without a recognizable food phrase, avoid filling a random fragment from a noisy scan.
- return {name:good.length===1&&lines.length<=8?good[0]:'',brand};
+ return {name:good.length===1&&lines.length<=8?good[0]:'',brand,score:15};
 }
 function importFoodText(text){
  const t=String(text).trim();if(!t)throw Error('Paste label text or a food JSON object first.');
