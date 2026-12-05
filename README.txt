@@ -1,3 +1,5 @@
+MacroTrack v1.5: barcode lookup identifies names and brands only, including barcodes in either photo. It never imports serving or nutrition fields, even from saved foods. Existing saved foods can still be logged directly. Manual identity edits take priority; existing saved food changes require confirmation. Verify all fields. Upload all four update files to your existing repository after exporting a backup. Browser barcode detection, live lookup and iPhone operation are not verified in this test.
+
 MacroTrack v1.4 update: back up your data, upload these four files to the existing GitHub repository, commit, then reopen after deployment. Adds serving-size filtering and alternative text/JSON import using iPhone Live Text or externally extracted food data. Always verify per-serving values. No live iPhone testing performed.
 MACROTRACK 1.3 — installation and maintenance
 
